@@ -40,6 +40,7 @@ export default function WhiteboardPage() {
   const [showFloatingVideo, setShowFloatingVideo] = useState(false);
   const [textInput, setTextInput] = useState(null); // { pos, settings } when active
   const [aiActive, setAiActive] = useState(false); // Show AI in right sidebar instead of chat
+  const [template, setTemplate] = useState("dot"); // Canvas background template
 
   // Draggable video window
   const videoDraggable = useDraggable(window.innerWidth - 370, 100);
@@ -93,6 +94,7 @@ export default function WhiteboardPage() {
         text,
         points: [textInput.pos],
         settings: textInput.settings,
+        timestamp: Date.now(),
       };
       setElements((prev) => [...prev, newEl]);
       handleElementAdded(newEl);
@@ -499,6 +501,8 @@ export default function WhiteboardPage() {
         user={user}
         onLeave={handleLeaveRoom}
         copyRoomId={copyRoomId}
+        template={template}
+        onTemplateChange={setTemplate}
       />
 
       <div className="flex flex-1 overflow-hidden relative">
@@ -522,6 +526,7 @@ export default function WhiteboardPage() {
             remoteCursors={remoteCursors}
             textInput={textInput}
             onTextSubmit={handleTextSubmit}
+            template={template}
           />
           {quickMenu && (
             <QuickMenu

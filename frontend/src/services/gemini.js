@@ -52,6 +52,8 @@ Rules:
 - For shapes (rect, circle, triangle, line, arrow): points[0] is the top-left/start, points[1] is the bottom-right/end
 - For text: points[0] is the position where text renders, points[1] is not needed (use same as points[0])
 - Canvas size is approximately 1200x700 pixels. Center your drawings nicely
+- **IMPORTANT**: Keep icons and shapes SMALL and COMPACT. Simple icons should be 80-150px in size, logos 100-200px max
+- **IMPORTANT**: Use reasonable font sizes: 14-18px for regular text, 20-28px for headings, never exceed 32px
 - Use vibrant, contrasting colors that look good on both light and dark backgrounds
 - Create complete, well-arranged compositions — don't overlap elements unless intentional
 - For flowcharts: use rects for boxes, arrows for connections, text for labels
@@ -159,7 +161,7 @@ export async function agentGemini(query, history = []) {
       contents,
       generationConfig: {
         temperature: 0.8,
-        maxOutputTokens: 4096,
+        maxOutputTokens: 8192,
       },
     }),
   });
@@ -183,28 +185,71 @@ export async function agentGemini(query, history = []) {
   }
 
   // Try to extract JSON array from the text by finding [ and ]
-  let jsonMatch = cleaned.match(/\[[\s\S]*\]/);
+  const jsonMatch = cleaned.match(/\[[\s\S]*/);
   if (jsonMatch) {
     cleaned = jsonMatch[0];
   }
 
+  // First try: straight parse
+  let elements = null;
   try {
-    const elements = JSON.parse(cleaned);
-    if (!Array.isArray(elements)) {
-      throw new Error("Response is not an array");
+    elements = JSON.parse(cleaned);
+  } catch (_) {
+    // Second try: repair truncated JSON (model hit token limit mid-array)
+    try {
+      elements = repairTruncatedJSON(cleaned);
+    } catch (repairErr) {
+      console.error("Failed to parse agent response:", cleaned, repairErr);
+      throw new Error(
+        "AI generated an invalid response. Please try rephrasing your request.",
+      );
     }
-    // Validate and normalize elements - filter out invalid ones
-    const validElements = elements.map(normalizeElement).filter(Boolean);
-    if (validElements.length === 0) {
-      throw new Error("No valid drawable elements in response");
-    }
-    return validElements;
-  } catch (e) {
-    console.error("Failed to parse agent response:", cleaned, e);
-    throw new Error(
-      "AI generated an invalid response. Please try rephrasing your request.",
-    );
   }
+
+  if (!Array.isArray(elements)) {
+    throw new Error("Response is not an array");
+  }
+
+  // Validate and normalize elements - filter out invalid ones
+  const validElements = elements.map(normalizeElement).filter(Boolean);
+  if (validElements.length === 0) {
+    throw new Error("No valid drawable elements in response");
+  }
+  return validElements;
+}
+
+/**
+ * Attempt to salvage valid elements from a truncated JSON array.
+ * Gemini sometimes cuts off mid-object when it hits its token limit.
+ * Strategy: remove the last (incomplete) element and close the array properly.
+ */
+function repairTruncatedJSON(text) {
+  let s = text.trim();
+
+  // Ensure it starts with [
+  if (!s.startsWith("[")) throw new Error("Not a JSON array");
+
+  // Already closed — re-try plain parse (handles trailing garbage after ])
+  const closedMatch = s.match(/(\[[\s\S]*\])/);
+  if (closedMatch) {
+    try {
+      return JSON.parse(closedMatch[1]);
+    } catch (_) {
+      // fall through to truncation repair
+    }
+  }
+
+  // Walk backwards from the end to find the last complete object boundary.
+  // A complete element ends with a closing brace: } possibly followed by , or whitespace.
+  // We strip everything after the last complete `}` and close the array.
+  const lastBrace = s.lastIndexOf("}");
+  if (lastBrace === -1) {
+    // No complete objects at all
+    return [];
+  }
+
+  const truncated = s.slice(0, lastBrace + 1).replace(/,\s*$/, "") + "]";
+  return JSON.parse(truncated);
 }
 
 /**

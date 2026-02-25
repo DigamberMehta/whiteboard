@@ -1,5 +1,5 @@
 import React from "react";
-import { Search, Bell, Power, HelpCircle, Zap } from "lucide-react";
+import { Search, Bell, Power, Zap } from "lucide-react";
 
 export default function DashboardHeader({
   user,
@@ -7,6 +7,8 @@ export default function DashboardHeader({
   showNotifications,
   setShowNotifications,
   onLogout,
+  searchQuery,
+  onSearch,
 }) {
   const initial = user?.name?.[0]?.toUpperCase() || "?";
 
@@ -21,9 +23,19 @@ export default function DashboardHeader({
           />
           <input
             type="text"
-            placeholder="Search boards, rooms..."
+            value={searchQuery}
+            onChange={(e) => onSearch(e.target.value)}
+            placeholder="Search boards by name..."
             className="w-full pl-10 pr-3 py-2 text-sm bg-[#f0f4ff] border border-slate-200 rounded-xl placeholder-slate-400 focus:border-[#1c4ed8]/40 focus:ring-2 focus:ring-[#1c4ed8]/10 outline-none transition-all"
           />
+          {searchQuery && (
+            <button
+              onClick={() => onSearch("")}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold"
+            >
+              ✕
+            </button>
+          )}
         </div>
       </div>
 
@@ -36,10 +48,6 @@ export default function DashboardHeader({
             Real-time sync active
           </span>
         </div>
-
-        <button className="w-9 h-9 rounded-xl bg-[#f0f4ff] border border-slate-200 flex items-center justify-center text-slate-500 hover:text-[#1c4ed8] hover:border-[#1c4ed8]/30 transition-all cursor-pointer">
-          <HelpCircle size={16} />
-        </button>
 
         {/* Bell Icon Notifications */}
         <button
@@ -65,7 +73,9 @@ export default function DashboardHeader({
             <p className="text-sm font-bold text-slate-900 leading-none">
               {user?.name}
             </p>
-            <p className="text-[10px] text-slate-400 mt-0.5">Free Plan</p>
+            <p className="text-[10px] text-slate-400 mt-0.5 truncate max-w-35">
+              {user?.email}
+            </p>
           </div>
           <div className="w-9 h-9 rounded-xl bg-[#1c4ed8] text-white flex items-center justify-center font-bold text-sm cursor-pointer border-2 border-white shadow-sm">
             {initial}

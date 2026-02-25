@@ -33,8 +33,9 @@ export function useCanvasEvents(
   // Image manipulation tracking
   const selectedImageId = useRef(null);
   const draggingHandle = useRef(null); // "move", "corner-0", "corner-1", etc., or null
-  const dragStartImage = useRef(null);
-  const dragStartPos = useRef({ x: 0, y: 0 });
+  const dragStartImage = useRef(null); // Store original element being dragged
+  const dragStartPos = useRef({ x: 0, y: 0 }); // Store pointer position at drag start
+  const dragStartElements = useRef(null); // Store all selected elements at drag start
 
   const getPos = useCallback((e) => {
     const rect = canvasRef.current.getBoundingClientRect();
@@ -280,32 +281,44 @@ export function useCanvasEvents(
         if (selectableAtPoint) {
           const { element, handleType } = selectableAtPoint;
           selectedImageId.current = element.timestamp;
+
+          // Allow both move and resize for all elements (including grouped ones)
           draggingHandle.current = handleType;
           dragStartImage.current = { ...element };
           dragStartPos.current = pos;
 
-          // Mark element as selected
-          setElements((prev) =>
-            prev.map((el) =>
-              el.timestamp === element.timestamp
-                ? { ...el, selected: true }
-                : { ...el, selected: false },
-            ),
-          );
+          // Mark element(s) as selected
+          // If element has a groupId, select all elements in that group
+          let selectedElements = [];
+          setElements((prev) => {
+            const updated = prev.map((el) => {
+              if (element.groupId && el.groupId === element.groupId) {
+                selectedElements.push({ ...el });
+                return { ...el, selected: true };
+              } else if (el.timestamp === element.timestamp) {
+                selectedElements.push({ ...el });
+                return { ...el, selected: true };
+              } else {
+                return { ...el, selected: false };
+              }
+            });
+            // Store original state of all selected elements
+            dragStartElements.current = selectedElements;
+            return updated;
+          });
 
           isDrawing.current = true;
           return;
         }
 
-        // Deselect all when clicking empty space
+        // Clicked on empty space - deselect all
         setElements((prev) => prev.map((el) => ({ ...el, selected: false })));
         return;
       }
 
-      // Check if clicking on an image (legacy image selection for non-SELECT tools)
+      // Check if clicking on an image (legacy for non-SELECT tools)
       const imageAtPoint = getImageAtPoint(pos);
       if (imageAtPoint) {
-        // Select/manipulate image instead of drawing
         const { image, handleType } = imageAtPoint;
         selectedImageId.current = image.timestamp;
         draggingHandle.current = handleType;
@@ -386,6 +399,7 @@ export function useCanvasEvents(
           text: settings.selectedSticker || "😀",
           points: [pos],
           settings: { ...settings },
+          timestamp: Date.now(),
         };
         setElements((prev) => [...prev, newEl]);
         onElementAdded?.(newEl);
@@ -600,14 +614,152 @@ export function useCanvasEvents(
           }
         }
 
-        // Update element in state
-        setElements((prev) =>
-          prev.map((el) =>
-            el.timestamp === selectedImageId.current
-              ? { ...updated, selected: true }
-              : el,
-          ),
-        );
+        // Update element(s) in state
+        // If moving and multiple elements are selected (grouped), move all together
+        if (
+          draggingHandle.current === "move" &&
+          dragStartElements.current &&
+          dragStartElements.current.length > 0
+        ) {
+          setElements((prev) =>
+            prev.map((el) => {
+              // Find this element in the original drag start state
+              const originalEl = dragStartElements.current?.find(
+                (orig) => orig.timestamp === el.timestamp,
+              );
+              if (originalEl && originalEl.selected) {
+                if (originalEl.points && originalEl.points.length > 0) {
+                  // Translate from original position using delta
+                  return {
+                    ...el,
+                    points: originalEl.points.map((p) => ({
+                      ...p,
+                      x: p.x + deltaX,
+                      y: p.y + deltaY,
+                    })),
+                    selected: true,
+                  };
+                } else if (originalEl.type === "image") {
+                  // Move selected images from original position
+                  return {
+                    ...el,
+                    x: originalEl.x + deltaX,
+                    y: originalEl.y + deltaY,
+                    selected: true,
+                  };
+                }
+              }
+              return el;
+            }),
+          );
+        } else {
+          // For resize operations, update clicked element and all grouped elements together
+          setElements((prev) => {
+            // Calculate scale factors from the clicked element's transformation
+            const originalClickedBounds = getElementBounds(element);
+            let scaleX = 1;
+            let scaleY = 1;
+
+            if (element.type === "image") {
+              if (originalClickedBounds.width > 0) {
+                scaleX =
+                  (updated.width || originalClickedBounds.width) /
+                  originalClickedBounds.width;
+              }
+              if (originalClickedBounds.height > 0) {
+                scaleY =
+                  (updated.height || originalClickedBounds.height) /
+                  originalClickedBounds.height;
+              }
+            } else if (
+              element.points &&
+              element.points.length > 0 &&
+              updated.points
+            ) {
+              if (originalClickedBounds.width > 0) {
+                const newBoundsWidth =
+                  Math.max(...updated.points.map((p) => p.x)) -
+                  Math.min(...updated.points.map((p) => p.x));
+                scaleX = newBoundsWidth / originalClickedBounds.width;
+              }
+              if (originalClickedBounds.height > 0) {
+                const newBoundsHeight =
+                  Math.max(...updated.points.map((p) => p.y)) -
+                  Math.min(...updated.points.map((p) => p.y));
+                scaleY = newBoundsHeight / originalClickedBounds.height;
+              }
+            }
+
+            // If resizing a grouped element, get the center of the entire group for uniform scaling
+            let groupCenterX =
+              originalClickedBounds.x + originalClickedBounds.width / 2;
+            let groupCenterY =
+              originalClickedBounds.y + originalClickedBounds.height / 2;
+
+            if (
+              element.groupId &&
+              dragStartElements.current &&
+              dragStartElements.current.length > 1
+            ) {
+              // Calculate center of all grouped elements for uniform scaling
+              let minX = Infinity,
+                maxX = -Infinity,
+                minY = Infinity,
+                maxY = -Infinity;
+              dragStartElements.current.forEach((el) => {
+                const bounds = getElementBounds(el);
+                minX = Math.min(minX, bounds.x);
+                maxX = Math.max(maxX, bounds.x + bounds.width);
+                minY = Math.min(minY, bounds.y);
+                maxY = Math.max(maxY, bounds.y + bounds.height);
+              });
+              groupCenterX = (minX + maxX) / 2;
+              groupCenterY = (minY + maxY) / 2;
+            }
+
+            return prev.map((el) => {
+              // Update the clicked element
+              if (el.timestamp === selectedImageId.current) {
+                return { ...updated, selected: true };
+              }
+
+              // If part of the same group, scale it proportionally from group center
+              if (
+                element.groupId &&
+                el.groupId === element.groupId &&
+                el.selected
+              ) {
+                const originalGroupEl = dragStartElements.current?.find(
+                  (orig) => orig.timestamp === el.timestamp,
+                );
+                if (!originalGroupEl) return el;
+
+                const updated_groupEl = { ...el };
+
+                if (el.type === "image") {
+                  updated_groupEl.width = originalGroupEl.width * scaleX;
+                  updated_groupEl.height = originalGroupEl.height * scaleY;
+                  // Scale position relative to group center
+                  updated_groupEl.x =
+                    groupCenterX + (originalGroupEl.x - groupCenterX) * scaleX;
+                  updated_groupEl.y =
+                    groupCenterY + (originalGroupEl.y - groupCenterY) * scaleY;
+                } else if (el.points && el.points.length > 0) {
+                  // Scale points from group center
+                  updated_groupEl.points = originalGroupEl.points.map((p) => ({
+                    ...p,
+                    x: groupCenterX + (p.x - groupCenterX) * scaleX,
+                    y: groupCenterY + (p.y - groupCenterY) * scaleY,
+                  }));
+                }
+
+                return { ...updated_groupEl, selected: true };
+              }
+
+              return el;
+            });
+          });
+        }
         return;
       }
 
@@ -713,28 +865,28 @@ export function useCanvasEvents(
 
       // Handle element drag/resize completion (emit update to other users)
       if (selectedImageId.current !== null && draggingHandle.current) {
-        const element = elements.find(
-          (el) => el.timestamp === selectedImageId.current,
-        );
-        if (element && emit && roomId) {
-          // Emit element update for collaboration
-          if (element.type === "image") {
-            emit("draw:image-update", { roomId, image: element });
-          } else {
-            // For shapes and other elements, emit as a stroke update
-            emit("draw:stroke", { roomId, stroke: element });
-          }
+        // Emit updates for all selected elements (in case of group move)
+        const selectedElements = elements.filter((el) => el.selected);
+        if (selectedElements.length > 0 && emit && roomId) {
+          selectedElements.forEach((element) => {
+            if (element.type === "image") {
+              emit("draw:image-update", { roomId, image: element });
+            } else {
+              emit("draw:stroke", { roomId, stroke: element });
+            }
+          });
         }
         selectedImageId.current = null;
         draggingHandle.current = null;
         dragStartImage.current = null;
+        dragStartElements.current = null;
       }
 
       if (!isDrawing.current) return;
       isDrawing.current = false;
 
       if (currentElement.current) {
-        const element = { ...currentElement.current };
+        const element = { ...currentElement.current, timestamp: Date.now() };
         if (
           ["rect", "circle", "triangle", "line", "arrow"].includes(element.type)
         ) {

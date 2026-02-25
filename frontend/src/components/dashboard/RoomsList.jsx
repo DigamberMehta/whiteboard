@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   Grid3X3,
   Plus,
@@ -6,6 +6,8 @@ import {
   Clock,
   Copy,
   ChevronRight,
+  ChevronUp,
+  Search,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
@@ -20,6 +22,8 @@ const BOARD_COLORS = [
   { from: "#FF2D55", to: "#FF6B9D", tag: "bg-pink-100 text-pink-600" },
   { from: "#5856D6", to: "#7C3AED", tag: "bg-indigo-100 text-indigo-600" },
 ];
+
+const PAGE_SIZE = 8;
 
 function RoomCard({ room, color, isOwner, user, onNavigate }) {
   const initial = user?.name?.[0]?.toUpperCase() || "?";
@@ -117,7 +121,39 @@ function RoomCard({ room, color, isOwner, user, onNavigate }) {
   );
 }
 
-function EmptyState({ onCreate }) {
+function EmptyState({ onCreate, searchQuery, activeFilter }) {
+  if (searchQuery) {
+    return (
+      <div className="bg-white border-2 border-dashed border-slate-200 rounded-2xl p-16 text-center flex flex-col items-center justify-center">
+        <div className="w-16 h-16 bg-slate-50 rounded-2xl flex items-center justify-center mb-4">
+          <Search size={28} className="text-slate-300" />
+        </div>
+        <h3 className="text-slate-900 font-bold text-base mb-1">
+          No results for "{searchQuery}"
+        </h3>
+        <p className="text-slate-400 text-sm max-w-xs">
+          Try a different search term or clear the search.
+        </p>
+      </div>
+    );
+  }
+
+  if (activeFilter === "shared") {
+    return (
+      <div className="bg-white border-2 border-dashed border-slate-200 rounded-2xl p-16 text-center flex flex-col items-center justify-center">
+        <div className="w-16 h-16 bg-blue-50 rounded-2xl flex items-center justify-center mb-4">
+          <MonitorPlay size={28} className="text-[#1c4ed8]/40" />
+        </div>
+        <h3 className="text-slate-900 font-bold text-base mb-1">
+          No shared boards yet
+        </h3>
+        <p className="text-slate-400 text-sm max-w-xs">
+          Boards shared with you by teammates will appear here.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="bg-white border-2 border-dashed border-slate-200 rounded-2xl p-16 text-center flex flex-col items-center justify-center">
       <div className="w-16 h-16 bg-blue-50 rounded-2xl flex items-center justify-center mb-4">
@@ -137,8 +173,24 @@ function EmptyState({ onCreate }) {
   );
 }
 
-export default function RoomsList({ rooms, user, onCreate }) {
+const FILTER_LABELS = {
+  all: "All Workspaces",
+  owned: "My Boards",
+  shared: "Shared with Me",
+};
+
+export default function RoomsList({
+  rooms,
+  user,
+  onCreate,
+  activeFilter = "all",
+  searchQuery = "",
+}) {
   const navigate = useNavigate();
+  const [showAll, setShowAll] = useState(false);
+
+  const displayed = showAll ? rooms : rooms.slice(0, PAGE_SIZE);
+  const hasMore = rooms.length > PAGE_SIZE;
 
   return (
     <>
@@ -146,24 +198,43 @@ export default function RoomsList({ rooms, user, onCreate }) {
       <div className="mb-4 flex items-center justify-between">
         <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
           <Grid3X3 size={17} className="text-[#1c4ed8]" />
-          Recent Workspaces
+          {searchQuery
+            ? `Search results`
+            : FILTER_LABELS[activeFilter] || "Recent Workspaces"}
           {rooms.length > 0 && (
             <span className="text-xs bg-blue-100 text-[#1c4ed8] font-bold px-2 py-0.5 rounded-full">
               {rooms.length}
             </span>
           )}
         </h2>
-        <button className="text-xs font-semibold text-[#1c4ed8] hover:underline transition-colors flex items-center gap-1">
-          View All <ChevronRight size={13} />
-        </button>
+        {hasMore && (
+          <button
+            onClick={() => setShowAll((v) => !v)}
+            className="text-xs font-semibold text-[#1c4ed8] hover:underline transition-colors flex items-center gap-1"
+          >
+            {showAll ? (
+              <>
+                Show Less <ChevronUp size={13} />
+              </>
+            ) : (
+              <>
+                View All ({rooms.length}) <ChevronRight size={13} />
+              </>
+            )}
+          </button>
+        )}
       </div>
 
       {/* Content */}
       {rooms.length === 0 ? (
-        <EmptyState onCreate={onCreate} />
+        <EmptyState
+          onCreate={onCreate}
+          searchQuery={searchQuery}
+          activeFilter={activeFilter}
+        />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 pb-12">
-          {rooms.map((room, idx) => {
+          {displayed.map((room, idx) => {
             const color = BOARD_COLORS[idx % BOARD_COLORS.length];
             const isOwner =
               room.host?._id === user?._id || room.host === user?._id;

@@ -2,26 +2,15 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useRoomInvitations } from "../hooks/useRoomInvitations";
-import { roomAPI } from "../services/api";
+import { roomAPI, gdriveAPI } from "../services/api";
 import InvitationNotification from "../components/notifications/InvitationNotification";
 import DashboardSidebar from "../components/dashboard/DashboardSidebar";
 import DashboardHeader from "../components/dashboard/DashboardHeader";
 import QuickCards from "../components/dashboard/QuickCards";
 import RoomsList from "../components/dashboard/RoomsList";
+import NotificationsPanel from "../components/dashboard/NotificationsPanel";
 import toast from "react-hot-toast";
-import {
-  Activity,
-  FolderOpen,
-  Share2,
-  Users,
-  MessageSquare,
-  Cloud,
-  Zap,
-  ChevronRight,
-  Plus,
-  Link2,
-  Bell,
-} from "lucide-react";
+import { Activity, FolderOpen, Share2, Users, Plus, Link2 } from "lucide-react";
 
 export default function DashboardPage() {
   const { user, logout } = useAuth();
@@ -34,6 +23,9 @@ export default function DashboardPage() {
   const [showJoin, setShowJoin] = useState(false);
   const [loading, setLoading] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [activeFilter, setActiveFilter] = useState("all");
+  const [gdriveConnected, setGdriveConnected] = useState(null);
 
   // Fetch rooms on mount
   useEffect(() => {
@@ -41,6 +33,14 @@ export default function DashboardPage() {
       .getMyRooms()
       .then((res) => setRooms(res.data.rooms))
       .catch(() => {});
+  }, []);
+
+  // Fetch Google Drive status
+  useEffect(() => {
+    gdriveAPI
+      .getStatus()
+      .then((res) => setGdriveConnected(res.data?.connected ?? false))
+      .catch(() => setGdriveConnected(false));
   }, []);
 
   // Close notifications panel on outside click
@@ -63,6 +63,7 @@ export default function DashboardPage() {
     try {
       const res = await roomAPI.create({ name: boardName || "Untitled Board" });
       const room = res.data.room;
+      setRooms((prev) => [room, ...prev]);
       toast.success("Room created!");
       navigate(`/board/${room.roomId}`);
     } catch (err) {
@@ -111,48 +112,19 @@ export default function DashboardPage() {
     0,
   );
 
-  const BOARD_COLORS = [
-    {
-      from: "#FB6164",
-      to: "#FFB86B",
-      tag: "bg-red-100 text-red-600",
-    },
-    {
-      from: "#4C7FFF",
-      to: "#6FB1FF",
-      tag: "bg-blue-100 text-blue-600",
-    },
-    {
-      from: "#34C759",
-      to: "#5AC866",
-      tag: "bg-green-100 text-green-600",
-    },
-    {
-      from: "#FF9500",
-      to: "#FFAA33",
-      tag: "bg-orange-100 text-orange-600",
-    },
-    {
-      from: "#AF52DE",
-      to: "#C77DFF",
-      tag: "bg-purple-100 text-purple-600",
-    },
-    {
-      from: "#00C7BE",
-      to: "#30B0C0",
-      tag: "bg-teal-100 text-teal-600",
-    },
-    {
-      from: "#FF2D55",
-      to: "#FF6B9D",
-      tag: "bg-pink-100 text-pink-600",
-    },
-    {
-      from: "#5856D6",
-      to: "#7C3AED",
-      tag: "bg-indigo-100 text-indigo-600",
-    },
-  ];
+  // Apply filter then search
+  const baseRooms =
+    activeFilter === "owned"
+      ? ownedRooms
+      : activeFilter === "shared"
+        ? sharedRooms
+        : rooms;
+
+  const filteredRooms = searchQuery.trim()
+    ? baseRooms.filter((r) =>
+        r.name?.toLowerCase().includes(searchQuery.toLowerCase()),
+      )
+    : baseRooms;
 
   return (
     <div className="flex h-screen bg-[#f0f4ff] font-sans overflow-hidden">
@@ -162,6 +134,12 @@ export default function DashboardPage() {
         rooms={rooms}
         initial={initial}
         onLogout={handleLogout}
+        activeFilter={activeFilter}
+        onFilterChange={(f) => {
+          setActiveFilter(f);
+          setSearchQuery("");
+        }}
+        gdriveConnected={gdriveConnected}
       />
 
       {/* Main Content */}
@@ -173,68 +151,20 @@ export default function DashboardPage() {
           showNotifications={showNotifications}
           setShowNotifications={setShowNotifications}
           onLogout={handleLogout}
+          searchQuery={searchQuery}
+          onSearch={(q) => {
+            setSearchQuery(q);
+            if (q) setActiveFilter("all");
+          }}
         />
 
         {/* Notifications Panel */}
         {showNotifications && (
-          <div
-            data-notifications-panel
-            className="absolute top-20 right-8 w-96 bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200/60 dark:border-slate-700 z-40 max-h-96 overflow-y-auto"
-          >
-            {invitations.length === 0 ? (
-              <div className="p-6 text-center text-slate-500">
-                <Bell size={24} className="mx-auto mb-2 opacity-50" />
-                <p className="text-sm">No pending invitations</p>
-              </div>
-            ) : (
-              <>
-                <div className="p-4 border-b border-slate-200 dark:border-slate-700 sticky top-0 bg-white dark:bg-slate-900">
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                    Invitations ({invitations.length})
-                  </h3>
-                </div>
-                <div className="divide-y divide-slate-200 dark:divide-slate-700">
-                  {invitations.map((invitation) => (
-                    <div
-                      key={invitation.id}
-                      className="p-4 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex-1">
-                          <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                            {invitation.from.name}
-                          </p>
-                          <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                            invited you to:
-                          </p>
-                          <p className="text-sm font-bold text-[#1c4ed8] mt-1">
-                            {invitation.room.name}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex gap-2 mt-3">
-                        <button
-                          onClick={() => {
-                            navigate(`/board/${invitation.room.roomId}`);
-                            setShowNotifications(false);
-                          }}
-                          className="flex-1 px-3 py-1.5 rounded-lg bg-[#1c4ed8] hover:bg-blue-700 text-white text-xs font-bold transition-colors"
-                        >
-                          Join
-                        </button>
-                        <button
-                          onClick={() => dismissInvitation(invitation.id)}
-                          className="flex-1 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold transition-colors"
-                        >
-                          Dismiss
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
+          <NotificationsPanel
+            invitations={invitations}
+            dismissInvitation={dismissInvitation}
+            onClose={() => setShowNotifications(false)}
+          />
         )}
 
         {/* Scrollable Body */}
@@ -341,8 +271,11 @@ export default function DashboardPage() {
 
           {/* Rooms List */}
           <RoomsList
-            rooms={rooms}
+            rooms={filteredRooms}
+            allRoomsCount={rooms.length}
             user={user}
+            activeFilter={activeFilter}
+            searchQuery={searchQuery}
             onCreate={() => setShowCreate(true)}
           />
         </div>
@@ -354,7 +287,7 @@ export default function DashboardPage() {
           key={invitation.id}
           from={invitation.from}
           room={invitation.room}
-          onAccept={() => navigate(`/whiteboard/${invitation.room.roomId}`)}
+          onAccept={() => navigate(`/board/${invitation.room.roomId}`)}
           onDismiss={() => dismissInvitation(invitation.id)}
         />
       ))}

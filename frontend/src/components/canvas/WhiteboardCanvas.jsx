@@ -1,6 +1,82 @@
 import React, { useEffect } from "react";
 import { TOOLS, PEN_STYLES, ERASER_TYPES } from "../../constants/tools";
 
+// ─── Template background styles ────────────────────────────────────────────
+const ISOMETRIC_SVG = encodeURIComponent(`
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="69.28">
+  <line x1="0" y1="69.28" x2="60" y2="0" stroke="#64748b" stroke-width="0.8" opacity="0.7"/>
+  <line x1="60" y1="69.28" x2="120" y2="0" stroke="#64748b" stroke-width="0.8" opacity="0.7"/>
+  <line x1="120" y1="69.28" x2="180" y2="0" stroke="#64748b" stroke-width="0.8" opacity="0.7"/>
+  <line x1="-60" y1="69.28" x2="0" y2="0" stroke="#64748b" stroke-width="0.8" opacity="0.7"/>
+  <line x1="0" y1="0" x2="60" y2="69.28" stroke="#64748b" stroke-width="0.8" opacity="0.7"/>
+  <line x1="60" y1="0" x2="120" y2="69.28" stroke="#64748b" stroke-width="0.8" opacity="0.7"/>
+  <line x1="-60" y1="0" x2="0" y2="69.28" stroke="#64748b" stroke-width="0.8" opacity="0.7"/>
+  <line x1="120" y1="0" x2="180" y2="69.28" stroke="#64748b" stroke-width="0.8" opacity="0.7"/>
+  <line x1="0" y1="34.64" x2="120" y2="34.64" stroke="#64748b" stroke-width="0.8" opacity="0.7"/>
+</svg>`);
+
+const HEX_SVG = encodeURIComponent(`
+<svg xmlns="http://www.w3.org/2000/svg" width="60" height="103.92">
+  <polygon points="30,2 58,17.96 58,51.96 30,67.92 2,51.96 2,17.96"
+    fill="none" stroke="#64748b" stroke-width="0.9" opacity="0.75"/>
+  <polygon points="30,37.92 58,53.88 58,87.88 30,103.84 2,87.88 2,53.88"
+    fill="none" stroke="#64748b" stroke-width="0.9" opacity="0.75"/>
+  <polygon points="-30,2 -2,17.96 -2,51.96 -30,67.92 -58,51.96 -58,17.96"
+    fill="none" stroke="#64748b" stroke-width="0.9" opacity="0.75"/>
+  <polygon points="90,2 118,17.96 118,51.96 90,67.92 62,51.96 62,17.96"
+    fill="none" stroke="#64748b" stroke-width="0.9" opacity="0.75"/>
+</svg>`);
+
+function getTemplateStyle(template) {
+  switch (template) {
+    case "blank":
+      return {};
+    case "grid":
+      return {
+        backgroundImage: [
+          "linear-gradient(rgba(100,116,139,0.7) 1px, transparent 1px)",
+          "linear-gradient(90deg, rgba(100,116,139,0.7) 1px, transparent 1px)",
+        ].join(", "),
+        backgroundSize: "28px 28px",
+      };
+    case "ruled":
+      return {
+        backgroundImage:
+          "repeating-linear-gradient(" +
+          "transparent, transparent 27px, rgba(59,130,246,0.55) 27px, rgba(59,130,246,0.55) 28px" +
+          ")",
+        backgroundPositionY: "40px",
+      };
+    case "maths":
+      return {
+        backgroundImage: [
+          "linear-gradient(rgba(37,99,235,0.55) 1px, transparent 1px)",
+          "linear-gradient(90deg, rgba(37,99,235,0.55) 1px, transparent 1px)",
+          "linear-gradient(rgba(37,99,235,0.2) 1px, transparent 1px)",
+          "linear-gradient(90deg, rgba(37,99,235,0.2) 1px, transparent 1px)",
+        ].join(", "),
+        backgroundSize: "100px 100px, 100px 100px, 20px 20px, 20px 20px",
+      };
+    case "isometric":
+      return {
+        backgroundImage: `url("data:image/svg+xml,${ISOMETRIC_SVG}")`,
+        backgroundSize: "120px 69.28px",
+      };
+    case "hexagonal":
+      return {
+        backgroundImage: `url("data:image/svg+xml,${HEX_SVG}")`,
+        backgroundSize: "60px 103.92px",
+      };
+    case "dot":
+    default:
+      return {
+        backgroundImage:
+          "radial-gradient(circle, var(--color-canvas-dot) 1px, transparent 1px)",
+        backgroundSize: "28px 28px",
+      };
+  }
+}
+
 function getDynamicCursor(activeTool, settings) {
   if (!settings) return "crosshair";
   let size = 0;
@@ -100,8 +176,10 @@ export default function WhiteboardCanvas({
   remoteCursors = {},
   textInput,
   onTextSubmit,
+  template = "dot",
 }) {
   const cursor = getDynamicCursor(activeTool, settings);
+  const templateStyle = getTemplateStyle(template);
 
   // Prevent default touch behavior
   useEffect(() => {
@@ -118,14 +196,10 @@ export default function WhiteboardCanvas({
 
   return (
     <div className="relative flex-1 overflow-hidden bg-canvas-bg">
-      {/* Dot grid background */}
+      {/* Template background */}
       <div
-        className="absolute inset-0 pointer-events-none opacity-100"
-        style={{
-          backgroundImage:
-            "radial-gradient(circle, var(--color-canvas-dot) 1px, transparent 1px)",
-          backgroundSize: "28px 28px",
-        }}
+        className="absolute inset-0 pointer-events-none"
+        style={templateStyle}
       />
 
       {/* Main canvas */}

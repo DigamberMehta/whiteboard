@@ -10,6 +10,10 @@ import {
   Camera,
   X,
 } from "lucide-react";
+import ReactMarkdown from "react-markdown";
+import remarkMath from "remark-math";
+import rehypeKatex from "rehype-katex";
+import "katex/dist/katex.min.css";
 import { askGemini, agentGemini } from "../../services/gemini";
 
 /* ─────────────────────────────────────────────────────────────────────────── */
@@ -23,11 +27,17 @@ export default function AIChatPanel({ canvasRef, onInsertElements, onClose }) {
 
   const bottomRef = useRef(null);
   const inputRef = useRef(null);
+  const prevMessagesLength = useRef(0);
 
-  // Auto-scroll on new messages
+  // Auto-scroll ONLY when new message is added (not on every state change)
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, loading]);
+    if (messages.length > prevMessagesLength.current) {
+      prevMessagesLength.current = messages.length;
+      setTimeout(() => {
+        bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+      }, 100);
+    }
+  }, [messages]);
 
   // Focus input on mount and mode change
   useEffect(() => {
@@ -90,9 +100,12 @@ export default function AIChatPanel({ canvasRef, onInsertElements, onClose }) {
         // Agent mode — auto-insert elements to canvas
         const elements = await agentGemini(text, history);
 
-        // Insert elements directly onto the canvas
+        // Generate a unique groupId for this batch of elements
+        const groupId = `ai-group-${Date.now()}`;
+
+        // Insert elements directly onto the canvas with groupId
         if (onInsertElements && elements.length > 0) {
-          elements.forEach((el) => onInsertElements(el));
+          elements.forEach((el) => onInsertElements({ ...el, groupId }));
         }
 
         // Show clean confirmation in chat
@@ -365,134 +378,62 @@ function MessageBubble({ msg }) {
             : {}
         }
       >
-        {/* Render markdown-like content */}
-        <MessageContent text={msg.text} />
+        {/* Render markdown with LaTeX support */}
+        {isUser ? (
+          <div>{msg.text}</div>
+        ) : (
+          <ReactMarkdown
+            remarkPlugins={[remarkMath]}
+            rehypePlugins={[rehypeKatex]}
+            components={{
+              p: ({ node, ...props }) => (
+                <p className="mb-2 last:mb-0" {...props} />
+              ),
+              ul: ({ node, ...props }) => (
+                <ul
+                  className="list-disc list-inside mb-2 space-y-1"
+                  {...props}
+                />
+              ),
+              ol: ({ node, ...props }) => (
+                <ol
+                  className="list-decimal list-inside mb-2 space-y-1"
+                  {...props}
+                />
+              ),
+              li: ({ node, ...props }) => (
+                <li className="text-inherit" {...props} />
+              ),
+              strong: ({ node, ...props }) => (
+                <strong className="font-semibold" {...props} />
+              ),
+              code: ({ node, inline, ...props }) =>
+                inline ? (
+                  <code
+                    className="bg-black/20 px-1.5 py-0.5 rounded text-[11px] font-mono text-emerald-300/80"
+                    {...props}
+                  />
+                ) : (
+                  <code
+                    className="block bg-black/20 rounded-lg px-3 py-2 my-1.5 text-[11px] overflow-x-auto font-mono text-emerald-300/90"
+                    {...props}
+                  />
+                ),
+              h1: ({ node, ...props }) => (
+                <h1 className="text-base font-bold mb-2 mt-2" {...props} />
+              ),
+              h2: ({ node, ...props }) => (
+                <h2 className="text-sm font-bold mb-2 mt-2" {...props} />
+              ),
+              h3: ({ node, ...props }) => (
+                <h3 className="text-sm font-semibold mb-1 mt-1" {...props} />
+              ),
+            }}
+          >
+            {msg.text}
+          </ReactMarkdown>
+        )}
       </div>
     </div>
-  );
-}
-
-/* ─── Message Content (simple markdown rendering) ──────────────────────── */
-function MessageContent({ text }) {
-  if (!text) return null;
-
-  // Split by code blocks and render
-  const parts = text.split(/```(\w*)\n?([\s\S]*?)```/g);
-
-  if (parts.length === 1) {
-    return <SimpleMarkdown text={text} />;
-  }
-
-  const rendered = [];
-  let i = 0;
-  while (i < parts.length) {
-    if (i % 3 === 0) {
-      // Regular text
-      if (parts[i].trim()) {
-        rendered.push(<SimpleMarkdown key={i} text={parts[i]} />);
-      }
-    } else if (i % 3 === 2) {
-      // Code block content
-      rendered.push(
-        <pre
-          key={i}
-          className="bg-black/20 rounded-lg px-3 py-2 my-1.5 text-[11px] overflow-x-auto font-mono text-emerald-300/90"
-        >
-          <code>{parts[i]}</code>
-        </pre>,
-      );
-    }
-    i++;
-  }
-
-  return <>{rendered}</>;
-}
-
-/* ─── Simple inline markdown ───────────────────────────────────────────── */
-function SimpleMarkdown({ text }) {
-  const lines = text.split("\n");
-
-  return (
-    <div className="space-y-1">
-      {lines.map((line, i) => {
-        // Headers
-        if (line.startsWith("### "))
-          return (
-            <p key={i} className="font-bold text-sm mt-1">
-              {line.slice(4)}
-            </p>
-          );
-        if (line.startsWith("## "))
-          return (
-            <p key={i} className="font-bold text-sm mt-1">
-              {line.slice(3)}
-            </p>
-          );
-        if (line.startsWith("# "))
-          return (
-            <p key={i} className="font-bold text-base mt-1">
-              {line.slice(2)}
-            </p>
-          );
-
-        // Bullet points
-        if (line.startsWith("- ") || line.startsWith("* "))
-          return (
-            <p key={i} className="pl-3">
-              <span className="text-indigo-400 mr-1">•</span>
-              <InlineFormat text={line.slice(2)} />
-            </p>
-          );
-
-        // Numbered lists
-        const numMatch = line.match(/^(\d+)\.\s/);
-        if (numMatch)
-          return (
-            <p key={i} className="pl-3">
-              <span className="text-indigo-400 mr-1">{numMatch[1]}.</span>
-              <InlineFormat text={line.slice(numMatch[0].length)} />
-            </p>
-          );
-
-        // Empty line
-        if (!line.trim()) return <div key={i} className="h-1" />;
-
-        // Regular text
-        return (
-          <p key={i}>
-            <InlineFormat text={line} />
-          </p>
-        );
-      })}
-    </div>
-  );
-}
-
-/* ─── Inline formatting (bold, code) ───────────────────────────────────── */
-function InlineFormat({ text }) {
-  // Split by **bold** and `code` patterns
-  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
-
-  return (
-    <>
-      {parts.map((part, i) => {
-        if (part.startsWith("**") && part.endsWith("**"))
-          return (
-            <strong key={i} className="font-semibold">
-              {part.slice(2, -2)}
-            </strong>
-          );
-        if (part.startsWith("`") && part.endsWith("`"))
-          return (
-            <code
-              key={i}
-              className="bg-black/20 px-1 py-0.5 rounded text-[11px] font-mono text-emerald-300/80"
-            >
-              {part.slice(1, -1)}
-            </code>
-          );
-        return <span key={i}>{part}</span>;
-      })}
-    </>
   );
 }

@@ -1,5 +1,5 @@
-@import "tailwindcss";
 @import url("https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,300;0,14..32,400;0,14..32,500;0,14..32,600;0,14..32,700;0,14..32,800&family=Sora:wght@400;500;600;700;800&family=Outfit:wght@300;400;500;600;700;800&display=swap");
+@import "tailwindcss";
 
 /* ── Class-based dark mode for Tailwind v4 ─────────────────────────────────── */
 @variant dark (&:where(.dark, .dark *));
@@ -22,8 +22,8 @@
   --color-danger: #ef4444;
   --color-danger-subtle: #fef2f2;
   --color-success: #22c55e;
-  --color-canvas-bg: #f1f5f9;
-  --color-canvas-dot: #cbd5e1;
+  --color-canvas-bg: #ffffff;
+  --color-canvas-dot: #94a3b8;
   --font-family-sans: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-family-display:
     "Sora", "Outfit", -apple-system, BlinkMacSystemFont, sans-serif;

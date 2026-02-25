@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
-import { COLORS } from "../../constants/tools";
+import { COLORS, TEMPLATE_META } from "../../constants/tools";
 import MenuBar from "./MenuBar";
 import ContextRibbon from "./ContextRibbon";
 import InviteModal from "../modals/InviteModal";
@@ -24,6 +24,8 @@ import {
   Users,
   LogOut,
   UserPlus,
+  ChevronDown,
+  LayoutTemplate,
 } from "lucide-react";
 import { SiGoogledrive } from "react-icons/si";
 
@@ -61,6 +63,9 @@ export default function TopBar({
   user,
   onLeave,
   copyRoomId,
+  // Template
+  template,
+  onTemplateChange,
 }) {
   const { theme, toggle } = useTheme();
   const [showColorPicker, setShowColorPicker] = useState(false);
@@ -381,6 +386,12 @@ export default function TopBar({
         </div>
 
         <ContextRibbon settings={settings} onUpdate={onUpdate} />
+
+        {/* Template picker – right side */}
+        <TemplatePicker
+          template={template}
+          onTemplateChange={onTemplateChange}
+        />
       </div>
 
       {/* Invite Modal */}
@@ -555,6 +566,142 @@ function GDriveButton({ canvasRef, roomId }) {
             <Unlink size={12} />
             Disconnect Google Drive
           </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Template Preview (mini canvas-style swatch) ─────────────────────────────
+function TemplatePreviewBox({ id, size = "full" }) {
+  const small = size === "tiny";
+  const w = small ? 22 : 48;
+  const h = small ? 16 : 34;
+
+  const base = {
+    width: w,
+    height: h,
+    borderRadius: small ? 3 : 6,
+    border: "1px solid rgba(148,163,184,0.3)",
+    backgroundColor: "#f8fafc",
+    overflow: "hidden",
+    flexShrink: 0,
+    position: "relative",
+  };
+
+  const patterns = {
+    blank: {},
+    dot: {
+      backgroundImage:
+        "radial-gradient(circle, rgba(148,163,184,0.7) 1px, transparent 1px)",
+      backgroundSize: small ? "5px 5px" : "7px 7px",
+    },
+    grid: {
+      backgroundImage: [
+        "linear-gradient(rgba(148,163,184,0.55) 1px, transparent 1px)",
+        "linear-gradient(90deg, rgba(148,163,184,0.55) 1px, transparent 1px)",
+      ].join(","),
+      backgroundSize: small ? "5px 5px" : "8px 8px",
+    },
+    ruled: {
+      backgroundImage:
+        "repeating-linear-gradient(transparent, transparent 4px, rgba(99,149,255,0.5) 4px, rgba(99,149,255,0.5) 5px)",
+    },
+    maths: {
+      backgroundImage: [
+        "linear-gradient(rgba(37,99,235,0.25) 1px, transparent 1px)",
+        "linear-gradient(90deg, rgba(37,99,235,0.25) 1px, transparent 1px)",
+        "linear-gradient(rgba(37,99,235,0.1) 1px, transparent 1px)",
+        "linear-gradient(90deg, rgba(37,99,235,0.1) 1px, transparent 1px)",
+      ].join(","),
+      backgroundSize: small
+        ? "15px 15px, 15px 15px, 3px 3px, 3px 3px"
+        : "24px 24px, 24px 24px, 6px 6px, 6px 6px",
+    },
+    isometric: {
+      backgroundImage: [
+        "repeating-linear-gradient(60deg, rgba(148,163,184,0.5) 0, rgba(148,163,184,0.5) 1px, transparent 0, transparent 50%)",
+        "repeating-linear-gradient(-60deg, rgba(148,163,184,0.5) 0, rgba(148,163,184,0.5) 1px, transparent 0, transparent 50%)",
+        "repeating-linear-gradient(0deg, rgba(148,163,184,0.3) 0, rgba(148,163,184,0.3) 1px, transparent 0, transparent 50%)",
+      ].join(","),
+      backgroundSize: small ? "6px 10px" : "10px 17px",
+    },
+    hexagonal: {
+      backgroundImage:
+        "radial-gradient(circle, rgba(148,163,184,0.6) 1.5px, transparent 1.5px)",
+      backgroundSize: small ? "5px 9px" : "8px 14px",
+      backgroundPosition: "0 0, 4px 7px",
+    },
+  };
+
+  return <div style={{ ...base, ...patterns[id] }} />;
+}
+
+// ─── Template Picker Dropdown ─────────────────────────────────────────────────
+function TemplatePicker({ template, onTemplateChange }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, [open]);
+
+  const current =
+    TEMPLATE_META.find((t) => t.id === template) || TEMPLATE_META[1];
+
+  return (
+    <div
+      ref={ref}
+      className="relative flex items-center h-full border-l border-border/40 shrink-0"
+    >
+      <button
+        onClick={() => setOpen((p) => !p)}
+        title="Change canvas template"
+        className="flex items-center gap-1.5 px-3 h-full cursor-pointer hover:bg-white/5 transition-all"
+      >
+        <LayoutTemplate size={13} className="text-txt-muted" />
+        <TemplatePreviewBox id={template} size="tiny" />
+        <span className="text-[10px] font-bold text-txt-secondary uppercase tracking-widest hidden md:block">
+          {current.label}
+        </span>
+        <ChevronDown
+          size={10}
+          className={`text-txt-muted transition-transform ${open ? "rotate-180" : ""}`}
+        />
+      </button>
+
+      {open && (
+        <div className="absolute top-[calc(100%+8px)] right-0 glass-elevated rounded-2xl shadow-2xl shadow-black/30 z-200 p-3 w-64 anim-fade-down">
+          <p className="text-[9px] font-bold uppercase tracking-widest text-txt-muted mb-2.5 px-0.5">
+            Canvas Template
+          </p>
+          <div className="grid grid-cols-4 gap-2">
+            {TEMPLATE_META.map((t) => (
+              <button
+                key={t.id}
+                onClick={() => {
+                  onTemplateChange(t.id);
+                  setOpen(false);
+                }}
+                title={t.label}
+                className={`flex flex-col items-center gap-1.5 p-2 rounded-xl border-2 transition-all cursor-pointer ${
+                  template === t.id
+                    ? "border-blue-500 bg-blue-500/10"
+                    : "border-border/20 hover:border-border/60 hover:bg-white/5"
+                }`}
+              >
+                <TemplatePreviewBox id={t.id} />
+                <span className="text-[9px] font-semibold text-txt-secondary leading-none text-center">
+                  {t.label}
+                </span>
+              </button>
+            ))}
+          </div>
         </div>
       )}
     </div>
