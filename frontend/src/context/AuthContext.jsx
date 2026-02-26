@@ -43,6 +43,15 @@ export function AuthProvider({ children }) {
     return u;
   }, []);
 
+  const loginWithGoogle = useCallback(async (credential) => {
+    const res = await authAPI.googleAuth(credential);
+    const { token: t, user: u } = res.data;
+    localStorage.setItem("wb_token", t);
+    setToken(t);
+    setUser(u);
+    return u;
+  }, []);
+
   const register = useCallback(async (name, email, password) => {
     const res = await authAPI.register({ name, email, password });
     const { token: t, user: u } = res.data;
@@ -65,6 +74,7 @@ export function AuthProvider({ children }) {
         token,
         loading,
         login,
+        loginWithGoogle,
         register,
         logout,
         isAuthenticated: !!user,
