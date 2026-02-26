@@ -481,7 +481,7 @@ export default function WhiteboardPage() {
   );
 
   return (
-    <div className="flex flex-col h-screen w-screen overflow-hidden bg-[#f0f4ff] dark:from-[#03080f] dark:via-[#050d1a] dark:to-[#040c18] dark:text-white">
+    <div className="flex flex-col h-screen w-screen overflow-hidden bg-[#f0f4ff] dark:bg-[#050d1a] dark:text-white">
       <TopBar
         canUndo={canUndo}
         canRedo={canRedo}
@@ -583,7 +583,7 @@ export default function WhiteboardPage() {
         {showRightSidebar && (
           <aside className="w-90 h-full hidden lg:flex flex-col anim-slide-left z-40 relative shrink-0">
             {/* Tab Switcher */}
-            <div className="flex gap-2 px-4 pt-3 pb-2 border-b border-border/30 bg-bg-secondary/50">
+            <div className="flex gap-2 px-4 pt-3 pb-2 border-b border-border/30 bg-white/60 dark:bg-white/3">
               <button
                 onClick={() => setAiActive(false)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 ${
@@ -631,7 +631,7 @@ export default function WhiteboardPage() {
 
             <button
               onClick={() => setShowRightSidebar(false)}
-              className="absolute top-1/2 -left-4 w-8 h-8 rounded-full bg-white border border-slate-200 shadow-md flex items-center justify-center text-slate-400 hover:text-[#1c4ed8] hover:border-[#1c4ed8]/30 transition-all cursor-pointer z-50 transform -translate-y-1/2 hover:scale-110"
+              className="absolute top-1/2 -left-4 w-8 h-8 rounded-full bg-white dark:bg-[#0d1b33] border border-slate-200 dark:border-white/10 shadow-md flex items-center justify-center text-slate-400 dark:text-slate-500 hover:text-[#1c4ed8] dark:hover:text-blue-400 hover:border-[#1c4ed8]/30 transition-all cursor-pointer z-50 transform -translate-y-1/2 hover:scale-110"
             >
               <ChevronRightIcon />
             </button>
@@ -641,7 +641,7 @@ export default function WhiteboardPage() {
         {!showRightSidebar && (
           <button
             onClick={() => setShowRightSidebar(true)}
-            className="absolute top-4 right-4 w-11 h-11 rounded-2xl bg-white border border-slate-200 shadow-lg flex items-center justify-center text-slate-500 hover:text-[#1c4ed8] hover:border-[#1c4ed8]/30 transition-all cursor-pointer z-50 hover:scale-110 active:scale-95"
+            className="absolute top-4 right-4 w-11 h-11 rounded-2xl bg-white dark:bg-[#0d1b33] border border-slate-200 dark:border-white/10 shadow-lg flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-[#1c4ed8] dark:hover:text-blue-400 hover:border-[#1c4ed8]/30 transition-all cursor-pointer z-50 hover:scale-110 active:scale-95"
             title="Open Chat"
           >
             <ChatIcon />

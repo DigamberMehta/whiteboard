@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { useSocket } from "../../context/SocketContext";
 import { useAuth } from "../../context/AuthContext";
 import {
@@ -43,6 +44,7 @@ export default function VideoCall({ roomId, roomUsers }) {
   const [isVideoOff, setIsVideoOff] = useState(false);
   const [isScreenSharing, setIsScreenSharing] = useState(false);
   const [minimized, setMinimized] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
 
   // ── Refs ──────────────────────────────────────────────────────────────────
   // ── Refs ──────────────────────────────────────────────────────────────────
@@ -395,49 +397,45 @@ export default function VideoCall({ roomId, roomUsers }) {
       )}
 
       {/* ── Active Call Panel ───────────────────────────────────────────── */}
-      {callActive && (
-        <div
-          className={`fixed z-[200] rounded-2xl overflow-hidden border border-slate-700/80 shadow-2xl bg-slate-950 transition-all duration-300
-          ${minimized ? "bottom-4 right-4 w-72 h-14" : "bottom-4 right-4 w-[340px]"}`}
-        >
-          {/* Header */}
-          <div className="flex items-center justify-between px-4 py-3 bg-slate-900/80 backdrop-blur border-b border-slate-800">
-            <div className="flex items-center gap-2.5">
-              <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
-              <span className="text-white text-xs font-bold">Live Call</span>
-              <span className="text-xs text-slate-400 flex items-center gap-1">
-                <Users size={11} /> {totalParticipants}
-              </span>
-            </div>
-            <button
-              onClick={() => setMinimized((m) => !m)}
-              className="text-slate-400 hover:text-white cursor-pointer"
-            >
-              {minimized ? <Maximize2 size={14} /> : <Minimize2 size={14} />}
-            </button>
-          </div>
-
-          {!minimized && (
-            <>
-              {/* Video grid */}
+      {callActive &&
+        (fullscreen ? (
+          createPortal(
+            <div className="fixed inset-0 z-[9999] overflow-hidden border-0 shadow-2xl bg-slate-950 flex flex-col">
+              {/* ── Fullscreen header ── */}
+              <div className="flex items-center justify-between px-4 py-3 bg-slate-900/80 backdrop-blur border-b border-slate-800 shrink-0">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
+                  <span className="text-white text-xs font-bold">
+                    Live Call
+                  </span>
+                  <span className="text-xs text-slate-400 flex items-center gap-1">
+                    <Users size={11} /> {totalParticipants}
+                  </span>
+                </div>
+                <button
+                  onClick={() => setFullscreen(false)}
+                  className="text-slate-400 hover:text-white cursor-pointer"
+                  title="Exit fullscreen"
+                >
+                  <Minimize2 size={16} />
+                </button>
+              </div>
+              {/* Video grid fills remaining height */}
               <div
-                className={`grid gap-1 p-1 bg-black ${
+                className={`flex-1 grid gap-1 p-2 bg-black overflow-auto ${
                   remoteStreams.length === 0
                     ? "grid-cols-1"
-                    : remoteStreams.length === 1
+                    : remoteStreams.length <= 3
                       ? "grid-cols-2"
-                      : "grid-cols-2"
+                      : "grid-cols-3"
                 }`}
-                style={{ maxHeight: "280px" }}
               >
-                {/* Local video */}
                 <VideoTile
                   stream={localStream}
                   name={`${user?.name} (you)`}
                   muted
                   mirror={!isScreenSharing}
                 />
-                {/* Remote videos */}
                 {remoteStreams.map((r) => (
                   <RemoteVideoTile
                     key={r.socketId}
@@ -447,33 +445,120 @@ export default function VideoCall({ roomId, roomUsers }) {
                   />
                 ))}
               </div>
-
               {/* Controls */}
-              <div className="flex items-center justify-center gap-3 py-3 bg-slate-950">
+              <div className="flex items-center justify-center gap-3 py-4 bg-slate-950 shrink-0">
                 <CallBtn onClick={toggleMute} danger={isMuted}>
-                  {isMuted ? <MicOff size={18} /> : <Mic size={18} />}
+                  {isMuted ? <MicOff size={20} /> : <Mic size={20} />}
                 </CallBtn>
-
                 <CallBtn onClick={toggleScreenShare} danger={isScreenSharing}>
                   {isScreenSharing ? (
-                    <ScreenShareOff size={18} />
+                    <ScreenShareOff size={20} />
                   ) : (
-                    <ScreenShare size={18} />
+                    <ScreenShare size={20} />
                   )}
                 </CallBtn>
-
                 <CallBtn onClick={endCall} end>
-                  <PhoneOff size={18} />
+                  <PhoneOff size={20} />
                 </CallBtn>
-
                 <CallBtn onClick={toggleVideo} danger={isVideoOff}>
-                  {isVideoOff ? <VideoOff size={18} /> : <Video size={18} />}
+                  {isVideoOff ? <VideoOff size={20} /> : <Video size={20} />}
                 </CallBtn>
               </div>
-            </>
-          )}
-        </div>
-      )}
+            </div>,
+            document.body,
+          )
+        ) : (
+          <div
+            className={`fixed overflow-hidden border border-slate-700/80 shadow-2xl bg-slate-950 transition-all duration-300
+          ${
+            minimized
+              ? "bottom-4 right-4 z-[200] rounded-2xl w-72 h-14"
+              : "bottom-4 right-4 z-[200] rounded-2xl w-[340px]"
+          }`}
+          >
+            {/* Header */}
+            <div className="flex items-center justify-between px-4 py-3 bg-slate-900/80 backdrop-blur border-b border-slate-800">
+              <div className="flex items-center gap-2.5">
+                <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
+                <span className="text-white text-xs font-bold">Live Call</span>
+                <span className="text-xs text-slate-400 flex items-center gap-1">
+                  <Users size={11} /> {totalParticipants}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                {/* Fullscreen — expand over canvas via portal */}
+                {!minimized && (
+                  <button
+                    onClick={() => setFullscreen(true)}
+                    className="text-slate-400 hover:text-white cursor-pointer"
+                    title="Fullscreen over canvas"
+                  >
+                    <Maximize2 size={14} />
+                  </button>
+                )}
+                {/* Minimize */}
+                <button
+                  onClick={() => setMinimized((m) => !m)}
+                  className="text-slate-400 hover:text-white cursor-pointer"
+                  title={minimized ? "Expand" : "Minimise"}
+                >
+                  {minimized ? (
+                    <Maximize2 size={14} />
+                  ) : (
+                    <Minimize2 size={14} />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {!minimized && (
+              <>
+                {/* Video grid */}
+                <div
+                  className={`grid gap-1 p-1 bg-black ${
+                    remoteStreams.length === 0 ? "grid-cols-1" : "grid-cols-2"
+                  }`}
+                  style={{ maxHeight: "280px", overflow: "auto" }}
+                >
+                  <VideoTile
+                    stream={localStream}
+                    name={`${user?.name} (you)`}
+                    muted
+                    mirror={!isScreenSharing}
+                  />
+                  {remoteStreams.map((r) => (
+                    <RemoteVideoTile
+                      key={r.socketId}
+                      stream={r.stream}
+                      name={r.name}
+                      color={r.color}
+                    />
+                  ))}
+                </div>
+
+                {/* Controls */}
+                <div className="flex items-center justify-center gap-3 py-3 bg-slate-950">
+                  <CallBtn onClick={toggleMute} danger={isMuted}>
+                    {isMuted ? <MicOff size={18} /> : <Mic size={18} />}
+                  </CallBtn>
+                  <CallBtn onClick={toggleScreenShare} danger={isScreenSharing}>
+                    {isScreenSharing ? (
+                      <ScreenShareOff size={18} />
+                    ) : (
+                      <ScreenShare size={18} />
+                    )}
+                  </CallBtn>
+                  <CallBtn onClick={endCall} end>
+                    <PhoneOff size={18} />
+                  </CallBtn>
+                  <CallBtn onClick={toggleVideo} danger={isVideoOff}>
+                    {isVideoOff ? <VideoOff size={18} /> : <Video size={18} />}
+                  </CallBtn>
+                </div>
+              </>
+            )}
+          </div>
+        ))}
 
       {/* ── Idle: People to call ────────────────────────────────────────── */}
       <div className="flex-1 overflow-y-auto">

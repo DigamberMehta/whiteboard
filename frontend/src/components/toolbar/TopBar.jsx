@@ -574,6 +574,7 @@ function GDriveButton({ canvasRef, roomId }) {
 
 // ─── Template Preview (mini canvas-style swatch) ─────────────────────────────
 function TemplatePreviewBox({ id, size = "full" }) {
+  const { theme } = useTheme();
   const small = size === "tiny";
   const w = small ? 22 : 48;
   const h = small ? 16 : 34;
@@ -582,8 +583,11 @@ function TemplatePreviewBox({ id, size = "full" }) {
     width: w,
     height: h,
     borderRadius: small ? 3 : 6,
-    border: "1px solid rgba(148,163,184,0.3)",
-    backgroundColor: "#f8fafc",
+    border:
+      theme === "dark"
+        ? "1px solid rgba(255,255,255,0.08)"
+        : "1px solid rgba(148,163,184,0.3)",
+    backgroundColor: theme === "dark" ? "#0b1628" : "#f8fafc",
     overflow: "hidden",
     flexShrink: 0,
     position: "relative",
