@@ -9,7 +9,7 @@
  * - Supports text, image, video, audio, PDF inputs
  */
 
-const API_KEY = "AIzaSyAcTqJuBy1d7x_FkA2LqcdYhNW4TSNsTKY";
+const API_KEY = import.meta.env.VITE_GEMINI_API_KEY;
 
 // Helper to construct API URL with model
 function getApiUrl(model) {
